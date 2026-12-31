@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.0 — 2026-12-28
+
+- **New Model #21 — Carry-Over Math Slide Board (`carry_math_board`):** Tactile regrouping addition (`+`) and subtraction (`−`) board with smooth curved carry-over slide channels, localized place-value headers (`UM·C·D·U`, `Th·H·T·O`, `T·H·Z·E`, etc.), and 30 round digit tiles (`0–9 × 3`).
+- **New Model #22 — V-Spring Pencil Nameplate & Animal School Kit (`pencil_grip_kit`):** Compliant V-spring U-channel pencil clip that grips thin (`6.8 mm`) to jumbo (`10.5 mm`) pencils without slipping, paired with a personalized nameplate, matching page-clip bookmark, and backpack/pencil-case keychain tag.
+- Updated 7-language catalog counts and translations (`en, pt, es, de, fr, zh, ja`) to 22 customizable models.
+
+
 All notable changes to **EduLab & Montessori Studio** are documented in this file.
 
 ## [1.0.0] - 2026-12-28

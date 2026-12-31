@@ -10,7 +10,7 @@
 #
 # [tool.orcaslicer.plugin]
 # name = "EduLab & Montessori Studio"
-# version = "1.0.0"
+# version = "1.1.0"
 # description = "20 parametric 3D-printable classroom & Montessori manipulatives (Multiplication Table/Tabuada, Pythagorean Table, Flip Counter, Place Value, Ten-Frame, Number Line, Fractions, Angles, Geoboard, Teaching Clock, Tangram, Pythagoras Proof, Syllable Accent Bar, Tracing Boards, Word Builder, Base-10 Blocks & Braille Slate) with multi-color .3MF export."
 # author = "sevenlabs3d"
 # ///
@@ -76,7 +76,7 @@ except Exception:
     orca = None  # type: ignore
 
 PLUGIN_NAME = "EduLab & Montessori Studio"
-PLUGIN_VERSION = "1.0.0"
+PLUGIN_VERSION = "1.1.0"
 PLUGIN_AUTHOR = "sevenlabs3d"
 
 
@@ -977,6 +977,7 @@ CATALOG: List[Dict[str, Any]] = [
     {"id": "place_value", "cat": "math", "icon": "📓", "name": "Place Value Overlay", "badge": "Notebook"},
     {"id": "ten_frame", "cat": "math", "icon": "🔟", "name": "Ten-Frame + Tokens", "badge": "Montessori"},
     {"id": "number_line", "cat": "math", "icon": "📏", "name": "Number Line + Slider", "badge": "Interactive"},
+    {"id": "carry_math_board", "cat": "math", "icon": "➕", "name": "Carry-Over Math Slide Board", "badge": "NEW · Slide Rails"},
     # Geometry & Time (7)
     {"id": "fraction_circles", "cat": "geometry", "icon": "🍕", "name": "Fraction Circles + Tray", "badge": "1 to 1/12"},
     {"id": "fraction_bars", "cat": "geometry", "icon": "📊", "name": "Fraction Wall / Bars", "badge": "Cuisenaire"},
@@ -987,6 +988,7 @@ CATALOG: List[Dict[str, Any]] = [
     {"id": "pythagoras_proof", "cat": "geometry", "icon": "🔺", "name": "Pythagoras Proof (a²+b²)", "badge": "3-4-5 Board"},
     # Literacy & School Kit (4)
     {"id": "school_kit", "cat": "literacy", "icon": "🎒", "name": "Back-to-School Kit", "badge": "Personalized"},
+    {"id": "pencil_grip_kit", "cat": "literacy", "icon": "🦊", "name": "V-Spring Pencil & Animal Kit", "badge": "NEW · V-Spring"},
     {"id": "foldable_tools", "cat": "literacy", "icon": "🛠️", "name": "Foldable School Tools", "badge": "Swivel Deck"},
     {"id": "accent_bar", "cat": "literacy", "icon": "📝", "name": "Syllable & Accent Bar", "badge": "Dry-Erase"},
     {"id": "tracing_tiles", "cat": "literacy", "icon": "✏️", "name": "Sensory Tracing Board", "badge": "+ Stylus"},
@@ -2686,6 +2688,260 @@ class EduLabEngine:
             _part("Braille_Tactile_Dots", MeshKit.merge(domes), 3, "braille", "deco"),
         ]
 
+
+    # ------------------------------------------------------------------
+    # 21. Carry-Over Addition/Subtraction Slide Board ("Vai-Um" Rails + Digit Tiles)
+    # ------------------------------------------------------------------
+    @staticmethod
+    def gen_carry_math_board(p: Dict[str, Any]) -> List[Dict[str, Any]]:
+        lang = str(p.get("lang", "pt")).lower()
+        sub = str(p.get("sub_mode", "add")).lower()
+        cols = max(2, min(4, int(p.get("columns", 4))))
+        tol = max(0.15, min(0.60, float(p.get("tolerance", 0.35))))
+        relief = max(0.4, min(1.8, float(p.get("relief_h", 0.8))))
+
+        headers_by_lang = {
+            "en": ["O", "T", "H", "Th"],
+            "pt": ["U", "D", "C", "UM"],
+            "es": ["U", "D", "C", "UM"],
+            "de": ["E", "Z", "H", "T"],
+            "fr": ["U", "D", "C", "M"],
+            "zh": ["1", "10", "100", "1K"],
+            "ja": ["1", "10", "100", "1K"],
+        }
+        hdrs = list(reversed(headers_by_lang.get(lang, headers_by_lang["pt"])[:cols]))
+
+        tok_d = 21.0
+        tok_r = tok_d * 0.5
+        ch_r = tok_r + tol + 0.35  # smooth finger-slide clearance
+        wall = 3.2
+        pitch = 4.0 * ch_r + 2.0 * wall  # column-to-column pitch with carry rail in between
+
+        # Vertical coordinates (bottom to top)
+        pad_x = 10.0
+        pad_bot = 8.0
+        y_res = pad_bot + ch_r
+        y_bar = y_res + ch_r + 3.2
+        y_n2 = y_bar + 3.2 + ch_r
+        y_n1 = y_n2 + 2.0 * ch_r + 3.0
+        y_carry = y_n1 + 2.0 * ch_r + 3.0
+        hdr_y = y_carry + ch_r + 6.0
+        board_h = hdr_y + 6.5
+
+        # Column X centers (leftmost column c=0 ... rightmost column c=cols-1)
+        col_xs = [pad_x + ch_r + c * pitch for c in range(cols)]
+        board_w = col_xs[-1] + ch_r + pad_x
+        base_t = 5.0
+        floor_t = 2.0
+
+        board_2d = MeshKit.rounded_rect(0.0, 0.0, board_w, board_h, 6.0)
+        recesses: List[Any] = []
+        bar_segs: List[Any] = []
+
+        # Pockets for each column
+        for c, cx in enumerate(col_xs):
+            # Result pocket at bottom
+            recesses.append(Point(cx, y_res).buffer(ch_r, resolution=28))
+            if c == 0 and cols >= 3:
+                # Leftmost column (e.g., UM) has the + / - operator above the sum line, just like classic regrouping boards
+                pass
+            else:
+                recesses.append(Point(cx, y_n2).buffer(ch_r, resolution=28))
+                recesses.append(Point(cx, y_n1).buffer(ch_r, resolution=28))
+            # White sum-line segment under each column (stops cleanly before carry channels!)
+            bar_segs.append(MeshKit.rounded_rect(cx - ch_r - 1.0, y_bar - 1.3, cx + ch_r + 1.0, y_bar + 1.3, 0.6))
+
+        # Curved Carry-Over Slide Channels ("el caminito") between column c (right) and column c-1 (left)
+        # Starts beside column c's result pocket, rises straight up, and curves smoothly into top of column c-1!
+        rail_start = 2 if cols >= 3 else 1
+        for c in range(rail_start, cols):
+            x_prev = col_xs[c - 1]
+            x_cur = col_xs[c]
+            x_rail = x_cur - 2.0 * ch_r - wall
+            # Smooth quarter-circle arc from (x_rail, y_arc_start) to (x_prev, y_carry)
+            r_arc = max(8.0, x_rail - x_prev)
+            y_arc_c = y_carry - r_arc
+            pts_path: List[Tuple[float, float]] = [(x_rail, y_res)]
+            if y_arc_c > y_res + 1.0:
+                pts_path.append((x_rail, y_arc_c))
+            for k in range(1, 21):
+                ang = (math.pi * 0.5) * (k / 20.0)
+                pts_path.append((x_prev + r_arc * math.cos(ang), y_arc_c + r_arc * math.sin(ang)))
+            # Connect smooth swept channel
+            from shapely.geometry import LineString
+            recesses.append(LineString(pts_path).buffer(ch_r, cap_style=1, join_style=1, resolution=20))
+            # Ensure landing pocket at (x_prev, y_carry) is clean
+            recesses.append(Point(x_prev, y_carry).buffer(ch_r, resolution=28))
+
+        recess_u = unary_union(recesses).buffer(0)
+        upper_wall_2d = board_2d.difference(recess_u).buffer(0)
+
+        board_vf = MeshKit.merge([
+            EduLabEngine._extrude_base(board_2d, floor_t, p),
+            MeshKit.extrude_poly(upper_wall_2d, floor_t, base_t),
+        ])
+
+        # Relief graphics: column headers, sum bar segments, and + / - operator
+        lbl_geoms: List[Any] = list(bar_segs)
+        for c, (cx, lbl) in enumerate(zip(col_xs, hdrs)):
+            tg = EduLabEngine._rich_text(lbl, cx, hdr_y, 7.2, p, max_width=24.0)
+            if tg is not None and not tg.is_empty:
+                lbl_geoms.append(tg)
+
+        # Operator sign (+ or -) on leftmost column above sum bar
+        op_x = col_xs[0] if cols >= 3 else (pad_x * 0.55)
+        op_y = 0.5 * (y_n2 + y_n1) - 4.0
+        lbl_geoms.append(MeshKit.rounded_rect(op_x - 7.5, op_y - 1.8, op_x + 7.5, op_y + 1.8, 0.7))
+        if sub != "sub":
+            lbl_geoms.append(MeshKit.rounded_rect(op_x - 1.8, op_y - 7.5, op_x + 1.8, op_y + 7.5, 0.7))
+
+        # Thousands separator dot if 4 columns
+        if cols == 4:
+            dot_x = 0.5 * (col_xs[0] + col_xs[1] - 2.0 * ch_r - wall) + ch_r * 0.55
+            lbl_geoms.append(Point(col_xs[0] + ch_r + 2.8, y_res - ch_r * 0.65).buffer(1.6, resolution=16))
+
+        parts: List[Dict[str, Any]] = [
+            _part("CarryBoard_Base", board_vf, 1, "board", "base"),
+            _part("CarryBoard_Labels_And_Bars", MeshKit.extrude_poly(unary_union(lbl_geoms).buffer(0), base_t, base_t + relief), 2, "board", "text"),
+        ]
+
+        # 30 Round Digit Tiles (0-9 x 3 sets) packed cleanly below the board
+        if sub != "board_only":
+            tile_t = 2.6
+            tile_gap = 3.2
+            tile_pitch = tok_d + tile_gap
+            tile_bases: List[Any] = []
+            tile_nums: List[Any] = []
+            per_row = 10
+            grid_w = per_row * tile_pitch - tile_gap
+            start_x = (board_w - grid_w) * 0.5 + tok_r
+            start_y = -14.0 - tok_r
+            for r_set in range(3):
+                for d in range(10):
+                    tx = start_x + d * tile_pitch
+                    ty = start_y - r_set * tile_pitch
+                    tile_bases.append(Point(tx, ty).buffer(tok_r, resolution=28))
+                    dg = EduLabEngine._rich_text(str(d), tx, ty, 12.0, p, max_width=13.5)
+                    if dg is not None and not dg.is_empty:
+                        tile_nums.append(dg)
+            parts.append(_part("Digit_Tiles_Base", MeshKit.extrude_poly(unary_union(tile_bases), 0.0, tile_t), 2, "tiles", "base"))
+            parts.append(_part("Digit_Tiles_Numbers", MeshKit.extrude_poly(unary_union(tile_nums), tile_t, tile_t + relief), 3, "tiles", "text"))
+
+        return parts
+
+    # ------------------------------------------------------------------
+    # 22. V-Spring Compliant Pencil Nameplate & Matching Animal School Kit
+    # ------------------------------------------------------------------
+    @staticmethod
+    def gen_pencil_grip_kit(p: Dict[str, Any]) -> List[Dict[str, Any]]:
+        lang = str(p.get("lang", "pt")).lower()
+        sub = str(p.get("sub_mode", "full")).lower()
+        name = (str(p.get("custom_text", "SOFIA")).strip() or "SOFIA")[:16]
+        theme = str(p.get("theme", "star"))
+        cimg = str(p.get("custom_img_b64", "") or "")
+        relief = max(0.4, min(1.8, float(p.get("relief_h", 0.8))))
+
+        bm_sub_by_lang = {
+            "en": "READ TO HERE",
+            "pt": "PAREI AQUI",
+            "es": "ME QUEDÉ AQUÍ",
+            "de": "HIER WEITER",
+            "fr": "JE SUIS ICI",
+            "zh": "读到这里",
+            "ja": "ここまで読んだ",
+        }
+        bm_sub = bm_sub_by_lang.get(lang, "READ TO HERE")
+
+        parts: List[Dict[str, Any]] = []
+
+        def _make_vspring_clip(ox: float, oy: float, label_suffix: str) -> None:
+            # Compliant V-Spring U-channel pencil clip printed upright (Z=0..24mm) for maximum horizontal-perimeter spring flex!
+            # Fits ANY pencil from thin 6.8 mm to jumbo 10.5 mm without slipping!
+            h_clip = 24.0
+            outer_w, outer_h = 16.4, 15.6
+            cav_w, cav_h = 11.8, 12.6
+            # Outer U-shell (open at bottom y=0)
+            outer = MeshKit.rounded_rect(-outer_w * 0.5, 0.0, outer_w * 0.5, outer_h, 3.0)
+            cav = MeshKit.rounded_rect(-cav_w * 0.5, -1.0, cav_w * 0.5, cav_h, 2.2)
+            shell = outer.difference(cav).buffer(0)
+            # 2 long cantilevered V-spring blades flexing outward as pencil slides in
+            from shapely.geometry import LineString
+            b_left = LineString([(-cav_w * 0.5 + 0.3, 1.4), (-2.1, 5.2)]).buffer(0.62, cap_style=1)
+            b_right = LineString([(cav_w * 0.5 - 0.3, 1.4), (2.1, 5.2)]).buffer(0.62, cap_style=1)
+            clip_2d = unary_union([shell, b_left, b_right]).buffer(0)
+            clip_2d = shapely.affinity.translate(clip_2d, xoff=ox, yoff=oy)
+            parts.append(_part(f"VSpring_Pencil_Clip_{label_suffix}", MeshKit.extrude_poly(clip_2d, 0.0, h_clip), 1, f"clip_{label_suffix}", "base"))
+
+        def _make_pencil_nameplate(ox: float, oy: float, label_suffix: str) -> None:
+            # Flat decorative nameplate + matching theme medallion that snaps/glues onto top of the V-spring clip
+            pw, ph, pt = 54.0, 15.5, 2.8
+            bar = MeshKit.rounded_rect(ox, oy, ox + pw, oy + ph, 4.2)
+            med = Point(ox + 8.5, oy + ph * 0.5).buffer(9.8, resolution=32)
+            body = unary_union([bar, med]).buffer(0)
+            rim = body.difference(body.buffer(-1.5)).buffer(0)
+            parts.append(_part(f"Pencil_Tag_Base_{label_suffix}", EduLabEngine._extrude_base(body, pt, p), 1, f"ptag_{label_suffix}", "base"))
+            deco_list: List[Any] = [rim]
+            tg = EduLabEngine._rich_text(name, ox + 35.5, oy + ph * 0.5, 7.6, p, max_width=32.0)
+            if tg is not None and not tg.is_empty:
+                deco_list.append(tg)
+            parts.append(_part(f"Pencil_Tag_Text_{label_suffix}", MeshKit.extrude_poly(unary_union(deco_list).buffer(0), pt, pt + relief), 2, f"ptag_{label_suffix}", "text"))
+            ig = EduLabEngine._theme_icon_geom(theme, ox + 8.5, oy + ph * 0.5, 6.2, custom_img_b64=cimg)
+            if ig is not None and not ig.is_empty:
+                parts.append(_part(f"Pencil_Tag_Icon_{label_suffix}", MeshKit.extrude_poly(ig, pt, pt + relief + 0.25), 3, f"ptag_{label_suffix}", "icon"))
+
+        if sub in ("full", "pencil"):
+            _make_pencil_nameplate(0.0, 42.0, "1")
+            _make_vspring_clip(70.0, 42.0, "1")
+            if sub == "pencil":
+                _make_pencil_nameplate(0.0, 14.0, "2")
+                _make_vspring_clip(70.0, 14.0, "2")
+
+        if sub in ("full", "bookmark"):
+            # Matching Animal Topper Bookmark (132 x 30 mm)
+            bx, by, bw, bh, bt = 0.0, 0.0, 132.0, 30.0, 2.2
+            bm_bar = MeshKit.rounded_rect(bx, by, bx + bw, by + bh, 6.0)
+            bm_head = Point(bx + 15.0, by + bh * 0.5).buffer(18.5, resolution=36)
+            bm_body = unary_union([bm_bar, bm_head]).buffer(0)
+            # Inner page clip tongue slot
+            tongue_cut = MeshKit.rounded_rect(bx + 42.0, by + 6.0, bx + 122.0, by + bh - 6.0, 3.0).difference(
+                MeshKit.rounded_rect(bx + 44.6, by + 8.2, bx + 119.4, by + bh - 8.2, 2.2)
+            )
+            # Keep left bridge intact so it's a true spring page-clip bookmark!
+            bridge = MeshKit.rounded_rect(bx + 41.0, by + 5.0, bx + 48.0, by + bh - 5.0, 1.0)
+            bm_final = bm_body.difference(tongue_cut.difference(bridge)).buffer(0)
+            bm_rim = bm_body.difference(bm_body.buffer(-1.8)).buffer(0)
+            parts.append(_part("Matching_Bookmark_Base", EduLabEngine._extrude_base(bm_final, bt, p), 1, "bookmark", "base"))
+            b_txts: List[Any] = [bm_rim]
+            t1 = EduLabEngine._rich_text(name, bx + 83.0, by + bh * 0.62, 7.6, p, max_width=66.0)
+            t2 = EduLabEngine._rich_text(bm_sub, bx + 83.0, by + bh * 0.34, 4.6, p, max_width=66.0)
+            for tg in (t1, t2):
+                if tg is not None and not tg.is_empty:
+                    b_txts.append(tg)
+            parts.append(_part("Matching_Bookmark_Text", MeshKit.extrude_poly(unary_union(b_txts).buffer(0), bt, bt + relief), 2, "bookmark", "text"))
+            ig = EduLabEngine._theme_icon_geom(theme, bx + 15.0, by + bh * 0.5, 11.5, custom_img_b64=cimg)
+            if ig is not None and not ig.is_empty:
+                parts.append(_part("Matching_Bookmark_Icon", MeshKit.extrude_poly(ig, bt, bt + relief + 0.3), 3, "bookmark", "icon"))
+
+        if sub in ("full", "keychain"):
+            # Matching Backpack / Pencil-Case Keychain Tag (68 x 24 mm)
+            kx, ky, kw, kh, kt = 92.0 if sub == "full" else 0.0, 40.0 if sub == "full" else 0.0, 68.0, 24.0, 3.2
+            k_bar = MeshKit.rounded_rect(kx, ky, kx + kw, ky + kh, 6.0)
+            k_ear = Point(kx + kw + 2.0, ky + kh * 0.5).buffer(6.5, resolution=24)
+            k_hole = Point(kx + kw + 2.8, ky + kh * 0.5).buffer(2.5, resolution=20)
+            k_body = unary_union([k_bar, k_ear]).difference(k_hole).buffer(0)
+            k_rim = k_bar.difference(k_bar.buffer(-1.8)).buffer(0)
+            parts.append(_part("Backpack_Keychain_Base", EduLabEngine._extrude_base(k_body, kt, p), 1, "keychain", "base"))
+            k_txts: List[Any] = [k_rim]
+            kt1 = EduLabEngine._rich_text(name, kx + 43.0, ky + kh * 0.5, 8.2, p, max_width=40.0)
+            if kt1 is not None and not kt1.is_empty:
+                k_txts.append(kt1)
+            parts.append(_part("Backpack_Keychain_Text", MeshKit.extrude_poly(unary_union(k_txts).buffer(0), kt, kt + relief), 2, "keychain", "text"))
+            ig = EduLabEngine._theme_icon_geom(theme, kx + 12.5, ky + kh * 0.5, 7.2, custom_img_b64=cimg)
+            if ig is not None and not ig.is_empty:
+                parts.append(_part("Backpack_Keychain_Icon", MeshKit.extrude_poly(ig, kt, kt + relief + 0.3), 3, "keychain", "icon"))
+
+        return parts
+
     @classmethod
     def generate(cls, tool_id: str, params: Dict[str, Any]) -> List[Dict[str, Any]]:
         dispatch = {
@@ -2709,6 +2965,8 @@ class EduLabEngine:
             "word_builder": cls.gen_word_builder,
             "base10_kit": cls.gen_base10_kit,
             "braille_slate": cls.gen_braille_slate,
+            "carry_math_board": cls.gen_carry_math_board,
+            "pencil_grip_kit": cls.gen_pencil_grip_kit,
         }
         fn = dispatch.get(str(tool_id or "pythagorean_table"), cls.gen_pythagorean_table)
         parts = fn(params)
@@ -3104,7 +3362,7 @@ details summary{font-size:11.5px;font-weight:700;cursor:pointer;color:var(--mut)
 
   <aside class="side">
     <div class="sec">
-      <div class="sec-t" data-i="cat_title">1. Manipulative Library (20)</div>
+      <div class="sec-t" data-i="cat_title">1. Manipulative Library (22)</div>
       <input class="search" id="searchBox" placeholder="Search manipulatives..."/>
       <div class="pills" id="catPills"></div>
       <div class="grid" id="toolGrid"></div>
@@ -3327,13 +3585,13 @@ details summary{font-size:11.5px;font-weight:700;cursor:pointer;color:var(--mut)
 
 <script>
 const I18N = {
-  en:{cat_title:"1. Manipulative Library (20)",cfg_title:"2. Customize Model",col_title:"3. Project Filament Colors",adv_title:"Advanced FDM & Export Settings",lbl_mode:"Style / Mode",lbl_table:"Multiplication Table",lbl_count:"Flip Tabs Count",lbl_grid:"Grid Size",lbl_denom:"Fraction Slice",lbl_frames:"Ten-Frames",lbl_cols:"Place Columns",lbl_unit:"Unit Size (mm)",lbl_bsize:"Board Size (mm)",lbl_text:"Custom Name / Word",lbl_theme:"Theme Icon / Custom Image",lbl_bengrave:"Base Engraving (Negative Relief)",lbl_bico:"Also engrave Icon / Image on base",lbl_tol:"FDM Clearance (mm)",lbl_rel:"Text Relief Height (mm)",lbl_exp:"Export Mode",cats:{all:"All (20)",math:"Math (6)",geometry:"Geometry (7)",literacy:"Literacy & Kit (5)",inclusion:"Inclusion (2)"},saved:"Exported cleanly!"},
-  pt:{cat_title:"1. Biblioteca Escolar (20)",cfg_title:"2. Personalizar Modelo",col_title:"3. Cores dos Filamentos",adv_title:"Ajustes FDM e Pasta de Exportação",lbl_mode:"Estilo / Modo",lbl_table:"Tabuada do Número",lbl_count:"Qtd. de Abas",lbl_grid:"Tamanho da Grade",lbl_denom:"Fração",lbl_frames:"Quadros de Dez",lbl_cols:"Colunas (U/D/C/UM)",lbl_unit:"Módulo Base (mm)",lbl_bsize:"Tamanho do Tabuleiro",lbl_text:"Nome / Palavra Personalizada",lbl_theme:"Ícone do Tema / Imagem",lbl_bengrave:"Gravação na Base (Relevo Negativo)",lbl_bico:"Gravar também Ícone / Imagem na base",lbl_tol:"Folga FDM (mm)",lbl_rel:"Altura do Relevo (mm)",lbl_exp:"Modo de Exportação",cats:{all:"Todos (20)",math:"Matemática (6)",geometry:"Geometria (7)",literacy:"Escrita & Kit (5)",inclusion:"Inclusão (2)"},saved:"Arquivo exportado com sucesso!"},
-  es:{cat_title:"1. Biblioteca Escolar (20)",cfg_title:"2. Personalizar Modelo",col_title:"3. Colores de Filamento",adv_title:"Ajustes FDM y Exportación",lbl_mode:"Estilo / Modo",lbl_table:"Tabla de Multiplicar",lbl_count:"Cantidad de Pestañas",lbl_grid:"Tamaño de Cuadrícula",lbl_denom:"Fracción",lbl_frames:"Marcos de Diez",lbl_cols:"Columnas",lbl_unit:"Tamaño de Unidad (mm)",lbl_bsize:"Tamaño del Tablero",lbl_text:"Nombre / Palabra",lbl_theme:"Icono / Imagen",lbl_bengrave:"Grabado en Base (Relieve Negativo)",lbl_bico:"Grabar también Icono / Imagen en la base",lbl_tol:"Holgura FDM (mm)",lbl_rel:"Altura de Relieve (mm)",lbl_exp:"Modo de Exportación",cats:{all:"Todos (20)",math:"Matemáticas (6)",geometry:"Geometría (7)",literacy:"Lectura & Kit (5)",inclusion:"Inclusión (2)"},saved:"¡Archivo exportado!"},
-  de:{cat_title:"1. Lernmittel-Bibliothek (20)",cfg_title:"2. Modell Anpassen",col_title:"3. Filamentfarben",adv_title:"Erweiterte FDM-Einstellungen",lbl_mode:"Modus",lbl_table:"Einmaleins-Reihe",lbl_count:"Klappen-Anzahl",lbl_grid:"Rastergröße",lbl_denom:"Bruch",lbl_frames:"Zehnerfelder",lbl_cols:"Spalten",lbl_unit:"Einheitsgröße (mm)",lbl_bsize:"Brettgröße (mm)",lbl_text:"Eigener Name / Wort",lbl_theme:"Motiv-Symbol",lbl_tol:"FDM-Spiel (mm)",lbl_rel:"Reliefhöhe (mm)",lbl_exp:"Exportmodus",cats:{all:"Alle (20)",math:"Mathe (6)",geometry:"Geometrie (7)",literacy:"Sprache & Set (5)",inclusion:"Inklusion (2)"},saved:"Erfolgreich exportiert!"},
-  fr:{cat_title:"1. Bibliothèque Éducative (20)",cfg_title:"2. Personnaliser",col_title:"3. Couleurs de Filament",adv_title:"Réglages FDM & Export",lbl_mode:"Style / Mode",lbl_table:"Table de Multiplication",lbl_count:"Nombre de Volets",lbl_grid:"Taille de Grille",lbl_denom:"Fraction",lbl_frames:"Grilles de 10",lbl_cols:"Colonnes",lbl_unit:"Unité (mm)",lbl_bsize:"Taille du Plateau",lbl_text:"Prénom / Mot",lbl_theme:"Icône du Thème",lbl_tol:"Jeu FDM (mm)",lbl_rel:"Hauteur du Relief (mm)",lbl_exp:"Mode d'Export",cats:{all:"Tous (20)",math:"Maths (6)",geometry:"Géométrie (7)",literacy:"Lecture & Kit (5)",inclusion:"Inclusion (2)"},saved:"Exporté avec succès !"},
-  zh:{cat_title:"1. 教具库 (20)",cfg_title:"2. 自定义参数",col_title:"3. 耗材颜色",adv_title:"高级 FDM 与导出设置",lbl_mode:"模式",lbl_table:"乘法表",lbl_count:"翻页数量",lbl_grid:"网格尺寸",lbl_denom:"分数",lbl_frames:"十格阵",lbl_cols:"数位列数",lbl_unit:"单位尺寸 (mm)",lbl_bsize:"底板尺寸 (mm)",lbl_text:"自定义文字/姓名",lbl_theme:"主题图标",lbl_tol:"FDM 间隙 (mm)",lbl_rel:"浮雕高度 (mm)",lbl_exp:"导出方式",cats:{all:"全部 (20)",math:"数学 (6)",geometry:"几何 (7)",literacy:"读写与套装 (5)",inclusion:"融合教育 (2)"},saved:"导出成功！"},
-  ja:{cat_title:"1. 教材ライブラリ (20)",cfg_title:"2. カスタマイズ",col_title:"3. フィラメント色",adv_title:"詳細 FDM・エクスポート設定",lbl_mode:"モード",lbl_table:"九九の段",lbl_count:"フリップ数",lbl_grid:"グリッドサイズ",lbl_denom:"分数",lbl_frames:"10フレーム",lbl_cols:"位取り列数",lbl_unit:"単位サイズ (mm)",lbl_bsize:"ボードサイズ (mm)",lbl_text:"名前・テキスト",lbl_theme:"テーマアイコン",lbl_tol:"FDMクリアランス (mm)",lbl_rel:"浮き彫り高さ (mm)",lbl_exp:"エクスポート方法",cats:{all:"すべて (20)",math:"算数 (6)",geometry:"図形 (7)",literacy:"文字・セット (5)",inclusion:"支援教材 (2)"},saved:"エクスポート完了！"}
+  en:{cat_title:"1. Manipulative Library (22)",cfg_title:"2. Customize Model",col_title:"3. Project Filament Colors",adv_title:"Advanced FDM & Export Settings",lbl_mode:"Style / Mode",lbl_table:"Multiplication Table",lbl_count:"Flip Tabs Count",lbl_grid:"Grid Size",lbl_denom:"Fraction Slice",lbl_frames:"Ten-Frames",lbl_cols:"Place Columns",lbl_unit:"Unit Size (mm)",lbl_bsize:"Board Size (mm)",lbl_text:"Custom Name / Word",lbl_theme:"Theme Icon / Custom Image",lbl_bengrave:"Base Engraving (Negative Relief)",lbl_bico:"Also engrave Icon / Image on base",lbl_tol:"FDM Clearance (mm)",lbl_rel:"Text Relief Height (mm)",lbl_exp:"Export Mode",cats:{all:"All (22)",math:"Math (7)",geometry:"Geometry (7)",literacy:"Literacy & Kit (6)",inclusion:"Inclusion (2)"},saved:"Exported cleanly!"},
+  pt:{cat_title:"1. Biblioteca Escolar (22)",cfg_title:"2. Personalizar Modelo",col_title:"3. Cores dos Filamentos",adv_title:"Ajustes FDM e Pasta de Exportação",lbl_mode:"Estilo / Modo",lbl_table:"Tabuada do Número",lbl_count:"Qtd. de Abas",lbl_grid:"Tamanho da Grade",lbl_denom:"Fração",lbl_frames:"Quadros de Dez",lbl_cols:"Colunas (U/D/C/UM)",lbl_unit:"Módulo Base (mm)",lbl_bsize:"Tamanho do Tabuleiro",lbl_text:"Nome / Palavra Personalizada",lbl_theme:"Ícone do Tema / Imagem",lbl_bengrave:"Gravação na Base (Relevo Negativo)",lbl_bico:"Gravar também Ícone / Imagem na base",lbl_tol:"Folga FDM (mm)",lbl_rel:"Altura do Relevo (mm)",lbl_exp:"Modo de Exportação",cats:{all:"Todos (22)",math:"Matemática (7)",geometry:"Geometria (7)",literacy:"Escrita & Kit (6)",inclusion:"Inclusão (2)"},saved:"Arquivo exportado com sucesso!"},
+  es:{cat_title:"1. Biblioteca Escolar (22)",cfg_title:"2. Personalizar Modelo",col_title:"3. Colores de Filamento",adv_title:"Ajustes FDM y Exportación",lbl_mode:"Estilo / Modo",lbl_table:"Tabla de Multiplicar",lbl_count:"Cantidad de Pestañas",lbl_grid:"Tamaño de Cuadrícula",lbl_denom:"Fracción",lbl_frames:"Marcos de Diez",lbl_cols:"Columnas",lbl_unit:"Tamaño de Unidad (mm)",lbl_bsize:"Tamaño del Tablero",lbl_text:"Nombre / Palabra",lbl_theme:"Icono / Imagen",lbl_bengrave:"Grabado en Base (Relieve Negativo)",lbl_bico:"Grabar también Icono / Imagen en la base",lbl_tol:"Holgura FDM (mm)",lbl_rel:"Altura de Relieve (mm)",lbl_exp:"Modo de Exportación",cats:{all:"Todos (22)",math:"Matemáticas (7)",geometry:"Geometría (7)",literacy:"Lectura & Kit (6)",inclusion:"Inclusión (2)"},saved:"¡Archivo exportado!"},
+  de:{cat_title:"1. Lernmittel-Bibliothek (22)",cfg_title:"2. Modell Anpassen",col_title:"3. Filamentfarben",adv_title:"Erweiterte FDM-Einstellungen",lbl_mode:"Modus",lbl_table:"Einmaleins-Reihe",lbl_count:"Klappen-Anzahl",lbl_grid:"Rastergröße",lbl_denom:"Bruch",lbl_frames:"Zehnerfelder",lbl_cols:"Spalten",lbl_unit:"Einheitsgröße (mm)",lbl_bsize:"Brettgröße (mm)",lbl_text:"Eigener Name / Wort",lbl_theme:"Motiv-Symbol",lbl_tol:"FDM-Spiel (mm)",lbl_rel:"Reliefhöhe (mm)",lbl_exp:"Exportmodus",cats:{all:"Alle (22)",math:"Mathe (7)",geometry:"Geometrie (7)",literacy:"Sprache & Set (6)",inclusion:"Inklusion (2)"},saved:"Erfolgreich exportiert!"},
+  fr:{cat_title:"1. Bibliothèque Éducative (22)",cfg_title:"2. Personnaliser",col_title:"3. Couleurs de Filament",adv_title:"Réglages FDM & Export",lbl_mode:"Style / Mode",lbl_table:"Table de Multiplication",lbl_count:"Nombre de Volets",lbl_grid:"Taille de Grille",lbl_denom:"Fraction",lbl_frames:"Grilles de 10",lbl_cols:"Colonnes",lbl_unit:"Unité (mm)",lbl_bsize:"Taille du Plateau",lbl_text:"Prénom / Mot",lbl_theme:"Icône du Thème",lbl_tol:"Jeu FDM (mm)",lbl_rel:"Hauteur du Relief (mm)",lbl_exp:"Mode d'Export",cats:{all:"Tous (22)",math:"Maths (7)",geometry:"Géométrie (7)",literacy:"Lecture & Kit (6)",inclusion:"Inclusion (2)"},saved:"Exporté avec succès !"},
+  zh:{cat_title:"1. 教具库 (22)",cfg_title:"2. 自定义参数",col_title:"3. 耗材颜色",adv_title:"高级 FDM 与导出设置",lbl_mode:"模式",lbl_table:"乘法表",lbl_count:"翻页数量",lbl_grid:"网格尺寸",lbl_denom:"分数",lbl_frames:"十格阵",lbl_cols:"数位列数",lbl_unit:"单位尺寸 (mm)",lbl_bsize:"底板尺寸 (mm)",lbl_text:"自定义文字/姓名",lbl_theme:"主题图标",lbl_tol:"FDM 间隙 (mm)",lbl_rel:"浮雕高度 (mm)",lbl_exp:"导出方式",cats:{all:"全部 (22)",math:"数学 (7)",geometry:"几何 (7)",literacy:"读写与套装 (6)",inclusion:"融合教育 (2)"},saved:"导出成功！"},
+  ja:{cat_title:"1. 教材ライブラリ (22)",cfg_title:"2. カスタマイズ",col_title:"3. フィラメント色",adv_title:"詳細 FDM・エクスポート設定",lbl_mode:"モード",lbl_table:"九九の段",lbl_count:"フリップ数",lbl_grid:"グリッドサイズ",lbl_denom:"分数",lbl_frames:"10フレーム",lbl_cols:"位取り列数",lbl_unit:"単位サイズ (mm)",lbl_bsize:"ボードサイズ (mm)",lbl_text:"名前・テキスト",lbl_theme:"テーマアイコン",lbl_tol:"FDMクリアランス (mm)",lbl_rel:"浮き彫り高さ (mm)",lbl_exp:"エクスポート方法",cats:{all:"すべて (22)",math:"算数 (7)",geometry:"図形 (7)",literacy:"文字・セット (6)",inclusion:"支援教材 (2)"},saved:"エクスポート完了！"}
 };
 
 const TOOL_CONTROLS = {
@@ -3356,15 +3614,19 @@ const TOOL_CONTROLS = {
   tracing_tiles: ["custom_text","font","transform"],
   word_builder: ["custom_text","font","transform"],
   base10_kit: ["unit_mm"],
-  braille_slate: ["custom_text"]
+  braille_slate: ["custom_text"],
+  carry_math_board: ["sub_mode","columns","font"],
+  pencil_grip_kit: ["sub_mode","custom_text","theme","font"]
 };
 
-const TOOL_I18N = {"en": {"flip_counter": ["Flip Counter (1-20)", "Print-in-place hinged tabs kids flip up/down to count, add, and subtract."], "pythagorean_table": ["Pythagorean Table", "10×10 or 12×12 multiplication grid with sliding X/Y crosshairs or Montessori tiles."], "times_table": ["Multiplication / Tabuada", "Spinning answer wheel or pocket keychain card to drill times tables 1–12."], "place_value": ["Place Value Overlay", "Notebook stencil keeping Ones, Tens, Hundreds & Thousands aligned when writing math."], "ten_frame": ["Ten-Frame + Tokens", "Montessori 10/20-slot tray + 2-color tokens for number sense & mental addition."], "number_line": ["Number Line + Slider", "Grooved ruler with movable pointer for visual addition, subtraction & negative jumps."], "fraction_circles": ["Fraction Circles + Tray", "Tactile pie wedges (1 to 1/12) + storage tray to compare equivalent fractions."], "fraction_bars": ["Fraction Wall / Bars", "Proportional Cuisenaire-style fraction strips nested in a flat organizer tray."], "angles_kit": ["Angles Kit (15°-270°)", "Tactile degree wedges + protractor base for hands-on geometry & angle sums."], "geoboard": ["Geoboard Pegboard", "Mushroom-top pin board for stretching rubber bands into polygons, area & perimeter."], "teaching_clock": ["Teaching Clock", "1–12 hour dial + 5-minute outer ring + movable snap-on Hour & Minute hands."], "tangram": ["Tangram 7-Piece + Tray", "Classic 7-piece geometric dissection puzzle with snug storage frame."], "pythagoras_proof": ["Pythagoras Proof (a²+b²)", "3-4-5 right triangle board with removable 3×3 and 4×4 blocks proving a²+b²=c²."], "foldable_tools": ["Foldable School Tools", "Swiss-Army swivel school deck: 12cm ruler, geometry stencil, watercolor palette, 180° protractor & pencil-holder pivot bolt."], "school_kit": ["Back-to-School Kit", "Personalized 15 cm ruler, backpack tag, clip bookmark & 2 pencil protectors."], "accent_bar": ["Syllable & Accent Bar", "Dry-erase syllable frame with sliding marker to identify stressed syllables."], "tracing_tiles": ["Sensory Tracing Board", "Deep grooved Montessori letter/name tracing board + ergonomic 3D stylus pen."], "word_builder": ["Word Builder & Tiles", "Slotted reading rack + raised letter tiles for phonics and early spelling."], "base10_kit": ["Base-10 Blocks Kit", "Montessori Base-10 units (1), tens rods (10), and hundred flat (100)."], "braille_slate": ["Tactile Braille Slate", "Inclusive tiles pairing raised print letters with standard 6-dot tactile Braille."]}, "pt": {"flip_counter": ["Contador Manual (1-20)", "Abas articuladas Print-in-Place que a criança levanta/abaixa para contar, somar e subtrair."], "pythagorean_table": ["Tabela Pitagórica", "Grade 10×10 ou 12×12 com guias deslizantes X/Y ou peças Montessori de encaixe."], "times_table": ["Gerador de Tabuada", "Roda giratória com janela de resposta ou chaveiro de bolso para treinar tabuadas 1–12."], "place_value": ["Valor Posicional (Caderno)", "Gabarito vazado sobre o caderno para alinhar Unidade, Dezena, Centena e Milhar."], "ten_frame": ["Quadro de Dez + Fichas", "Bandeja de 10/20 casas + fichas em 2 cores para senso numérico e soma mental."], "number_line": ["Reta Numérica + Cursor", "Régua com trilho e ponteiro móvel para saltos de soma, subtração e números negativos."], "fraction_circles": ["Frações Circulares + Bandeja", "Fatias táteis (1 até 1/12) + bandeja para visualizar e comparar frações equivalentes."], "fraction_bars": ["Muro de Frações / Barras", "Barras proporcionais estilo Cuisenaire (1 até 1/10) organizadas em bandeja plana."], "angles_kit": ["Kit de Ângulos (15°-270°)", "Setores táteis com graus em relevo + base transferidor para geometria prática."], "geoboard": ["Geoplano (Elásticos)", "Placa com pinos cabeça-de-cogumelo para formar polígonos, área e perímetro com elásticos."], "teaching_clock": ["Relógio Didático", "Mostrador 1–12 + anel de minutos (00–55) + ponteiros móveis de encaixe."], "tangram": ["Tangram 7 Peças + Estojo", "Quebra-cabeça geométrico clássico de 7 peças com bandeja de encaixe."], "pythagoras_proof": ["Teorema de Pitágoras", "Tabuleiro 3-4-5 com blocos 3×3 e 4×4 removíveis provando visualmente a²+b²=c²."], "foldable_tools": ["Kit Escolar Dobrável", "Canivete escolar articulado: régua 12 cm com nome, estêncil geométrico, paleta de aquarela, transferidor 180° e pino porta-lápis."], "school_kit": ["Kit Volta às Aulas", "Kit personalizado com nome + tema: régua 15 cm, tag mochila, marcador e 2 protetores de lápis."], "accent_bar": ["Regleta de Acentuação", "Moldura silábica com cursor móvel para classificar Oxítona, Paroxítona e Proparoxítona."], "tracing_tiles": ["Placa de Traçado + Caneta", "Placa Montessori com sulcos profundos para traçar letras ou o nome da criança + stylus."], "word_builder": ["Formador de Palavras", "Suporte com trilho + peças de letras em relevo para alfabetização e sílabas."], "base10_kit": ["Material Dourado (Base-10)", "Cubinhos (1), dezenas (10) e placa de centena (100) com módulo configurável."], "braille_slate": ["Placa Tátil de Braille", "Ladrilhos inclusivos combinando letra em relevo + pontos Braille padronizados."]}, "es": {"flip_counter": ["Contador Manual (1-20)", "Pestañas articuladas Print-in-Place para contar, sumar y restar con los dedos."], "pythagorean_table": ["Tabla Pitagórica", "Cuadrícula 10×10 o 12×12 con guías deslizantes X/Y o fichas Montessori."], "times_table": ["Tablas de Multiplicar", "Rueda giratoria con ventana o llavero de bolsillo para practicar tablas del 1 al 12."], "place_value": ["Valor Posicional (Cuaderno)", "Plantilla sobre el cuaderno para alinear Unidades, Decenas, Centenas y Millares."], "ten_frame": ["Marco de Diez + Fichas", "Bandeja de 10/20 casillas + fichas bicolores para cálculo mental y sentido numérico."], "number_line": ["Recta Numérica + Cursor", "Regla con riel y puntero móvil para saltos de suma, resta y negativos."], "fraction_circles": ["Fracciones Circulares", "Sectores táctiles (1 a 1/12) + bandeja para comparar fracciones equivalentes."], "fraction_bars": ["Muro de Fracciones", "Barras proporcionales estilo Cuisenaire en bandeja organizadora plana."], "angles_kit": ["Kit de Ángulos (15°-270°)", "Sectores con grados en relieve + base transportador para geometría práctica."], "geoboard": ["Geoplano (Gomas)", "Tablero de pines con tope para formar polígonos, áreas y perímetros con gomas."], "teaching_clock": ["Reloj Didáctico", "Esfera 1–12 + anillo de minutos (00–55) + manecillas móviles."], "tangram": ["Tangram 7 Piezas + Caja", "Rompecabezas geométrico clásico de 7 piezas con marco contenedor."], "pythagoras_proof": ["Teorema de Pitágoras", "Tablero 3-4-5 con bloques 3×3 y 4×4 que demuestran visualmente a²+b²=c²."], "foldable_tools": ["Kit Escolar Plegable", "Set escolar giratorio tipo navaja: regla 12 cm, plantilla geométrica, paleta de acuarela, transportador 180° y pivote portalápiz."], "school_kit": ["Kit Vuelta al Cole", "Regla 15 cm, etiqueta de mochila, marcapáginas clip y 2 protectores de lápiz personalizados."], "accent_bar": ["Regleta de Acentuación", "Marco silábico con marcador deslizante para Aguda, Grave y Esdrújula."], "tracing_tiles": ["Tablero de Trazado + Lápiz", "Tabla Montessori con surcos profundos para trazar letras o nombres + lápiz táctil."], "word_builder": ["Formador de Palabras", "Atril con ranura + fichas de letras en relieve para lectoescritura."], "base10_kit": ["Bloques Base-10", "Unidades (1), decenas (10) y centena (100) Montessori escalables."], "braille_slate": ["Placa Táctil Braille", "Fichas inclusivas con letra en relieve + puntos Braille táctiles."]}, "de": {"flip_counter": ["Klapp-Zähler (1-20)", "Print-in-Place Klappen zum Zählen, Addieren und Subtrahieren."], "pythagorean_table": ["Pythagoras-Tafel", "10×10 oder 12×12 Einmaleins-Tafel mit X/Y-Schiebern oder Montessori-Steinen."], "times_table": ["Einmaleins-Trainer", "Drehscheibe mit Antwortfenster oder Schlüsselanhänger für Reihen 1–12."], "place_value": ["Stellenwert-Schablone", "Heftschablone für saubere Spalten (Einer, Zehner, Hunderter, Tausender)."], "ten_frame": ["Zehnerfeld + Chips", "Montessori 10er/20er Feld + zweifarbige Wendeplättchen für Kopfrechnen."], "number_line": ["Zahlenstrahl + Schieber", "Lineal mit Nut und Schiebezeiger für Addition, Subtraktion & negative Zahlen."], "fraction_circles": ["Bruchkreise + Tablett", "Taktile Bruchteile (1 bis 1/12) + Ablage zum Vergleichen von Brüchen."], "fraction_bars": ["Bruchstreifen-Wand", "Proportionale Cuisenaire-Bruchstäbe in einer flachen Sortierschale."], "angles_kit": ["Winkel-Set (15°-270°)", "Fühlbare Winkelsektoren + Winkelmesser-Basis für Geometrie."], "geoboard": ["Geobrett (Gummibänder)", "Stiftbrett mit Pilzköpfen zum Spannen von Polygonen, Fläche & Umfang."], "teaching_clock": ["Lernuhr", "1–12 Zifferblatt + 5-Minuten-Ring + bewegliche Stunden- & Minutenzeiger."], "tangram": ["Tangram 7-teilig + Rahmen", "Klassisches 7-teiliges Legespiel mit passgenauem Rahmen."], "pythagoras_proof": ["Satz des Pythagoras", "3-4-5 Dreiecksbrett mit 3×3- und 4×4-Blöcken zum visuellen Beweis a²+b²=c²."], "foldable_tools": ["Klappbares Schul-Set", "Fächer-Multitool für die Schule: 12-cm-Lineal, Geometrie-Schablone, Aquarell-Palette, 180°-Winkelmesser & Stifthalter-Bolzen."], "school_kit": ["Schulstart-Set", "Personalisiertes 15-cm-Lineal, Rucksack-Tag, Lesezeichen & 2 Stiftschützer."], "accent_bar": ["Silben-Schieber", "Silbenrahmen mit Schieberegler zum Markieren betonter Silben."], "tracing_tiles": ["Nachspur-Brett + Stift", "Montessori-Brett mit tiefen Rillen für Buchstaben/Namen + 3D-Stift."], "word_builder": ["Wortbaumeister", "Leseschiene + erhabene Buchstabensteine für Erstleser."], "base10_kit": ["Dienes-Material (Base-10)", "Einerwürfel (1), Zehnerstangen (10) und Hunderterplatte (100)."], "braille_slate": ["Braille-Lerntafel", "Inklusive Kacheln mit fühlbaren Druckbuchstaben & 6-Punkt-Braille."]}, "fr": {"flip_counter": ["Compteur à Volets (1-20)", "Volets articulés Print-in-Place pour compter, additionner et soustraire."], "pythagorean_table": ["Table de Pythagore", "Grille 10×10 ou 12×12 avec curseurs X/Y ou jetons Montessori."], "times_table": ["Tables de Multiplication", "Roue tournante à fenêtre ou porte-clés de poche pour les tables 1–12."], "place_value": ["Grille de Numération", "Pochoir de cahier alignant Unités, Dizaines, Centaines et Milliers."], "ten_frame": ["Boîte de 10 + Jetons", "Plateau 10/20 cases + jetons bicolores pour le calcul mental."], "number_line": ["Droite Numérique", "Règle rainurée avec curseur mobile pour sauts d'addition et soustraction."], "fraction_circles": ["Disques de Fractions", "Parts tactiles (1 à 1/12) + plateau pour comparer les fractions."], "fraction_bars": ["Mur de Fractions", "Barres proportionnelles Cuisenaire rangées dans un plateau plat."], "angles_kit": ["Kit d'Angles (15°-270°)", "Secteurs gravés en degrés + rapporteur de base."], "geoboard": ["Géoplan (Élastiques)", "Planche à picots arrondis pour tracer polygones, aires et périmètres."], "teaching_clock": ["Horloge Pédagogique", "Cadran 1–12 + minutes (00–55) + aiguilles mobiles clipsables."], "tangram": ["Tangram 7 Pièces + Cadre", "Casse-tête géométrique classique de 7 pièces avec plateau."], "pythagoras_proof": ["Théorème de Pythagore", "Plateau 3-4-5 avec blocs 3×3 et 4×4 démontrant a²+b²=c²."], "foldable_tools": ["Outils Scolaires Pliables", "Eventail scolaire articulé : règle 12 cm, pochoir géométrique, palette aquarelle, rapporteur 180° et pivot porte-crayon."], "school_kit": ["Kit Rentrée Scolaire", "Règle 15 cm, étiquette sac, marque-page clip et 2 protège-crayons personnalisés."], "accent_bar": ["Règle de Syllabes", "Cadre syllabique avec curseur pour repérer la syllabe tonique."], "tracing_tiles": ["Planche de Traçage + Stylet", "Planche Montessori rainurée pour tracer lettres/prénom + stylet."], "word_builder": ["Constructeur de Mots", "Support à rainure + tuiles de lettres en relief pour la lecture."], "base10_kit": ["Matériel Base 10", "Cubes unités (1), barres dizaines (10) et plaque centaine (100)."], "braille_slate": ["Ardoise Braille Tactile", "Tuiles inclusives combinant lettres en relief et Braille 6 points."]}, "zh": {"flip_counter": ["一体打印翻页计数器 (1-20)", "无需组装的一体铰链翻片，帮助孩子点数和加减法练习。"], "pythagorean_table": ["乘法口诀表 / 毕达哥拉斯表", "10×10 或 12×12 乘法表，支持 X/Y 十字滑尺或蒙氏拼块模式。"], "times_table": ["乘法转盘 / 随身卡片", "旋转视窗乘法盘或钥匙扣卡片，随时练习 1–12 乘法。"], "place_value": ["数位对齐作业模板", "放在作业本上对齐个、十、百、千位的书写框架。"], "ten_frame": ["十格阵 + 双色筹码", "10/20 格蒙氏托盘与双色圆片，建立数感与凑十心算。"], "number_line": ["数轴滑尺", "带滑槽和移动指针的数轴，直观演示加减与正负数跳跃。"], "fraction_circles": ["分数圆盘 + 托盘", "1 到 1/12 立体分数扇形块与收纳盘，直观理解等值分数。"], "fraction_bars": ["分数墙 / 比例条", "1 到 1/10 等比例分数条与平面收纳托盘。"], "angles_kit": ["角度教具套装 (15°-270°)", "带刻度的立体角度扇形块与半圆量角器底座。"], "geoboard": ["几何钉板 (橡皮筋)", "防滑蘑菇头钉板，用橡皮筋围出多边形、周长与面积。"], "teaching_clock": ["教学时钟", "1–12 小时表盘 + 5分钟外圈 + 可动时针分针。"], "tangram": ["七巧板 + 收纳框", "经典 7 块几何拼图与精准间隙收纳底框。"], "pythagoras_proof": ["勾股定理演示板 (a²+b²=c²)", "3-4-5 直角三角形演示板与可拆卸 3×3、4×4 拼块。"], "foldable_tools": ["折叠多功能文具组", "瑞士军刀式旋转校园工具组：12cm尺子、几何模板、水彩调色盘、180°量角器与笔筒中心轴。"], "school_kit": ["开学定制文具套装", "定制姓名与主题图标：15cm 尺子、书包牌、书签夹与 2 个笔套。"], "accent_bar": ["音节重音滑条", "带滑动标记的音节框架，帮助识别重读音节。"], "tracing_tiles": ["蒙氏凹槽描红板 + 笔", "深槽字母/姓名描红板与人体工学 3D 练习笔。"], "word_builder": ["拼词架 + 字母块", "带槽拼读底座与凸起字母块，适合自然拼读练习。"], "base10_kit": ["十进制积木套装", "蒙氏个位块 (1)、十位棒 (10) 与百位板 (100)。"], "braille_slate": ["盲文触觉学习板", "融合凸起字母与标准 6 点盲文的融合教育教具。"]}, "ja": {"flip_counter": ["一体印刷フリップカウンター", "組立不要のヒンジ式タブで数の数え方・足し算・引き算を学習。"], "pythagorean_table": ["九九・掛け算表 (ピタゴラス)", "X/Yスライド定規またはモンテッソーリタイル付きの10×10/12×12表。"], "times_table": ["九九ホイール / 携帯カード", "回転式答え窓ホイールまたはキーホルダー型九九カード (1–12段)。"], "place_value": ["位取りノートテンプレート", "ノートに重ねて一の位・十の位・百の位をきれいに揃える枠。"], "ten_frame": ["10フレーム + 2色コマ", "10/20マスのトレイと2色コマで10のまとまりと暗算を視覚化。"], "number_line": ["数直線 + スライダー", "溝付き定規と可動ポインターで足し算・引き算・負の数を体験。"], "fraction_circles": ["分数サークル + トレイ", "1〜1/12の触覚分数ピースと収納トレイで通分・等値を学習。"], "fraction_bars": ["分数ウォール / バー", "1〜1/10の比例分数バーを平らなトレイに収納。"], "angles_kit": ["角度学習キット (15°-270°)", "度数刻印付き角度ピースと分度器ベースのセット。"], "geoboard": ["ジオボード (輪ゴム板)", "抜けにくいキノコ型ピンで多角形・面積・周囲長を作成。"], "teaching_clock": ["学習用時計", "1–12時間目盛り＋5分刻み外周＋動かせる長針・短針。"], "tangram": ["タングラム 7ピース + 枠", "定番の7ピース幾何学パズルとぴったり収まるトレイ。"], "pythagoras_proof": ["三平方の定理ボード", "3-4-5直角三角形と3×3・4×4ブロックでa²+b²=c²を視覚証明。"], "foldable_tools": ["折りたたみ学用品ツール", "回転式マルチ学用品：12cm定規・図形テンプレート・水彩パレット・180°分度器＆鉛筆ホルダー軸。"], "school_kit": ["新学期名入れ文具セット", "名前入り15cm定規・バッグタグ・クリップしおり・鉛筆キャップ2個。"], "accent_bar": ["音節アクセントバー", "スライダー付きフレームで強勢音節の位置を視覚的に学習。"], "tracing_tiles": ["モンテッソーリなぞり板", "深い溝の文字・名前なぞりボード＋3Dスタイラスペン。"], "word_builder": ["単語ビルダー + 文字タイル", "溝付きスタンドと立体文字タイルでフォニックス・綴り学習。"], "base10_kit": ["10進法ブロックセット", "1の位・10の棒・100の板のモンテッソーリ算数ブロック。"], "braille_slate": ["点字タッチ学習ボード", "立体文字と6点点字を組み合わせたインクルーシブ教材。"]}};
+const TOOL_I18N = {"en": {"flip_counter": ["Flip Counter (1-20)", "Print-in-place hinged tabs kids flip up/down to count, add, and subtract."], "pythagorean_table": ["Pythagorean Table", "10×10 or 12×12 multiplication grid with sliding X/Y crosshairs or Montessori tiles."], "times_table": ["Multiplication / Tabuada", "Spinning answer wheel or pocket keychain card to drill times tables 1–12."], "place_value": ["Place Value Overlay", "Notebook stencil keeping Ones, Tens, Hundreds & Thousands aligned when writing math."], "ten_frame": ["Ten-Frame + Tokens", "Montessori 10/20-slot tray + 2-color tokens for number sense & mental addition."], "number_line": ["Number Line + Slider", "Grooved ruler with movable pointer for visual addition, subtraction & negative jumps."], "fraction_circles": ["Fraction Circles + Tray", "Tactile pie wedges (1 to 1/12) + storage tray to compare equivalent fractions."], "fraction_bars": ["Fraction Wall / Bars", "Proportional Cuisenaire-style fraction strips nested in a flat organizer tray."], "angles_kit": ["Angles Kit (15°-270°)", "Tactile degree wedges + protractor base for hands-on geometry & angle sums."], "geoboard": ["Geoboard Pegboard", "Mushroom-top pin board for stretching rubber bands into polygons, area & perimeter."], "teaching_clock": ["Teaching Clock", "1–12 hour dial + 5-minute outer ring + movable snap-on Hour & Minute hands."], "tangram": ["Tangram 7-Piece + Tray", "Classic 7-piece geometric dissection puzzle with snug storage frame."], "pythagoras_proof": ["Pythagoras Proof (a²+b²)", "3-4-5 right triangle board with removable 3×3 and 4×4 blocks proving a²+b²=c²."], "foldable_tools": ["Foldable School Tools", "Swiss-Army swivel school deck: 12cm ruler, geometry stencil, watercolor palette, 180° protractor & pencil-holder pivot bolt."], "school_kit": ["Back-to-School Kit", "Personalized 15 cm ruler, backpack tag, clip bookmark & 2 pencil protectors."], "accent_bar": ["Syllable & Accent Bar", "Dry-erase syllable frame with sliding marker to identify stressed syllables."], "tracing_tiles": ["Sensory Tracing Board", "Deep grooved Montessori letter/name tracing board + ergonomic 3D stylus pen."], "word_builder": ["Word Builder & Tiles", "Slotted reading rack + raised letter tiles for phonics and early spelling."], "base10_kit": ["Base-10 Blocks Kit", "Montessori Base-10 units (1), tens rods (10), and hundred flat (100)."], "braille_slate": ["Tactile Braille Slate", "Inclusive tiles pairing raised print letters with standard 6-dot tactile Braille."], "carry_math_board": ["Carry-Over Math Slide Board", "Tactile regrouping board with curved carry-over slide rails & 30 round digit tiles (0–9)."], "pencil_grip_kit": ["V-Spring Pencil & Animal Kit", "Compliant V-spring pencil nameplate (fits thin & jumbo pencils) + matching bookmark & backpack tag."]}, "pt": {"flip_counter": ["Contador Manual (1-20)", "Abas articuladas Print-in-Place que a criança levanta/abaixa para contar, somar e subtrair."], "pythagorean_table": ["Tabela Pitagórica", "Grade 10×10 ou 12×12 com guias deslizantes X/Y ou peças Montessori de encaixe."], "times_table": ["Gerador de Tabuada", "Roda giratória com janela de resposta ou chaveiro de bolso para treinar tabuadas 1–12."], "place_value": ["Valor Posicional (Caderno)", "Gabarito vazado sobre o caderno para alinhar Unidade, Dezena, Centena e Milhar."], "ten_frame": ["Quadro de Dez + Fichas", "Bandeja de 10/20 casas + fichas em 2 cores para senso numérico e soma mental."], "number_line": ["Reta Numérica + Cursor", "Régua com trilho e ponteiro móvel para saltos de soma, subtração e números negativos."], "fraction_circles": ["Frações Circulares + Bandeja", "Fatias táteis (1 até 1/12) + bandeja para visualizar e comparar frações equivalentes."], "fraction_bars": ["Muro de Frações / Barras", "Barras proporcionais estilo Cuisenaire (1 até 1/10) organizadas em bandeja plana."], "angles_kit": ["Kit de Ângulos (15°-270°)", "Setores táteis com graus em relevo + base transferidor para geometria prática."], "geoboard": ["Geoplano (Elásticos)", "Placa com pinos cabeça-de-cogumelo para formar polígonos, área e perímetro com elásticos."], "teaching_clock": ["Relógio Didático", "Mostrador 1–12 + anel de minutos (00–55) + ponteiros móveis de encaixe."], "tangram": ["Tangram 7 Peças + Estojo", "Quebra-cabeça geométrico clássico de 7 peças com bandeja de encaixe."], "pythagoras_proof": ["Teorema de Pitágoras", "Tabuleiro 3-4-5 com blocos 3×3 e 4×4 removíveis provando visualmente a²+b²=c²."], "foldable_tools": ["Kit Escolar Dobrável", "Canivete escolar articulado: régua 12 cm com nome, estêncil geométrico, paleta de aquarela, transferidor 180° e pino porta-lápis."], "school_kit": ["Kit Volta às Aulas", "Kit personalizado com nome + tema: régua 15 cm, tag mochila, marcador e 2 protetores de lápis."], "accent_bar": ["Regleta de Acentuação", "Moldura silábica com cursor móvel para classificar Oxítona, Paroxítona e Proparoxítona."], "tracing_tiles": ["Placa de Traçado + Caneta", "Placa Montessori com sulcos profundos para traçar letras ou o nome da criança + stylus."], "word_builder": ["Formador de Palavras", "Suporte com trilho + peças de letras em relevo para alfabetização e sílabas."], "base10_kit": ["Material Dourado (Base-10)", "Cubinhos (1), dezenas (10) e placa de centena (100) com módulo configurável."], "braille_slate": ["Placa Tátil de Braille", "Ladrilhos inclusivos combinando letra em relevo + pontos Braille padronizados."], "carry_math_board": ["Tabuleiro Vai-Um Deslizante", "Tabuleiro de soma/subtração com trilho curvo do vai-um e 30 fichas redondas (0–9)."], "pencil_grip_kit": ["Kit Lápis Mola-V & Bichinhos", "Tag de lápis com mola em V (lápis fino e jumbo) + marcador de página e chaveiro de mochila."]}, "es": {"flip_counter": ["Contador Manual (1-20)", "Pestañas articuladas Print-in-Place para contar, sumar y restar con los dedos."], "pythagorean_table": ["Tabla Pitagórica", "Cuadrícula 10×10 o 12×12 con guías deslizantes X/Y o fichas Montessori."], "times_table": ["Tablas de Multiplicar", "Rueda giratoria con ventana o llavero de bolsillo para practicar tablas del 1 al 12."], "place_value": ["Valor Posicional (Cuaderno)", "Plantilla sobre el cuaderno para alinear Unidades, Decenas, Centenas y Millares."], "ten_frame": ["Marco de Diez + Fichas", "Bandeja de 10/20 casillas + fichas bicolores para cálculo mental y sentido numérico."], "number_line": ["Recta Numérica + Cursor", "Regla con riel y puntero móvil para saltos de suma, resta y negativos."], "fraction_circles": ["Fracciones Circulares", "Sectores táctiles (1 a 1/12) + bandeja para comparar fracciones equivalentes."], "fraction_bars": ["Muro de Fracciones", "Barras proporcionales estilo Cuisenaire en bandeja organizadora plana."], "angles_kit": ["Kit de Ángulos (15°-270°)", "Sectores con grados en relieve + base transportador para geometría práctica."], "geoboard": ["Geoplano (Gomas)", "Tablero de pines con tope para formar polígonos, áreas y perímetros con gomas."], "teaching_clock": ["Reloj Didáctico", "Esfera 1–12 + anillo de minutos (00–55) + manecillas móviles."], "tangram": ["Tangram 7 Piezas + Caja", "Rompecabezas geométrico clásico de 7 piezas con marco contenedor."], "pythagoras_proof": ["Teorema de Pitágoras", "Tablero 3-4-5 con bloques 3×3 y 4×4 que demuestran visualmente a²+b²=c²."], "foldable_tools": ["Kit Escolar Plegable", "Set escolar giratorio tipo navaja: regla 12 cm, plantilla geométrica, paleta de acuarela, transportador 180° y pivote portalápiz."], "school_kit": ["Kit Vuelta al Cole", "Regla 15 cm, etiqueta de mochila, marcapáginas clip y 2 protectores de lápiz personalizados."], "accent_bar": ["Regleta de Acentuación", "Marco silábico con marcador deslizante para Aguda, Grave y Esdrújula."], "tracing_tiles": ["Tablero de Trazado + Lápiz", "Tabla Montessori con surcos profundos para trazar letras o nombres + lápiz táctil."], "word_builder": ["Formador de Palabras", "Atril con ranura + fichas de letras en relieve para lectoescritura."], "base10_kit": ["Bloques Base-10", "Unidades (1), decenas (10) y centena (100) Montessori escalables."], "braille_slate": ["Placa Táctil Braille", "Fichas inclusivas con letra en relieve + puntos Braille táctiles."], "carry_math_board": ["Tablero de Sumas con Llevadas", "Tablero didáctico con riel curvo deslizable para llevar decenas y 30 fichas redondas (0–9)."], "pencil_grip_kit": ["Kit Lápiz Resorte-V & Animales", "Etiqueta de lápiz con resorte en V (fino y jumbo) + marcapáginas y llavero de mochila."]}, "de": {"flip_counter": ["Klapp-Zähler (1-20)", "Print-in-Place Klappen zum Zählen, Addieren und Subtrahieren."], "pythagorean_table": ["Pythagoras-Tafel", "10×10 oder 12×12 Einmaleins-Tafel mit X/Y-Schiebern oder Montessori-Steinen."], "times_table": ["Einmaleins-Trainer", "Drehscheibe mit Antwortfenster oder Schlüsselanhänger für Reihen 1–12."], "place_value": ["Stellenwert-Schablone", "Heftschablone für saubere Spalten (Einer, Zehner, Hunderter, Tausender)."], "ten_frame": ["Zehnerfeld + Chips", "Montessori 10er/20er Feld + zweifarbige Wendeplättchen für Kopfrechnen."], "number_line": ["Zahlenstrahl + Schieber", "Lineal mit Nut und Schiebezeiger für Addition, Subtraktion & negative Zahlen."], "fraction_circles": ["Bruchkreise + Tablett", "Taktile Bruchteile (1 bis 1/12) + Ablage zum Vergleichen von Brüchen."], "fraction_bars": ["Bruchstreifen-Wand", "Proportionale Cuisenaire-Bruchstäbe in einer flachen Sortierschale."], "angles_kit": ["Winkel-Set (15°-270°)", "Fühlbare Winkelsektoren + Winkelmesser-Basis für Geometrie."], "geoboard": ["Geobrett (Gummibänder)", "Stiftbrett mit Pilzköpfen zum Spannen von Polygonen, Fläche & Umfang."], "teaching_clock": ["Lernuhr", "1–12 Zifferblatt + 5-Minuten-Ring + bewegliche Stunden- & Minutenzeiger."], "tangram": ["Tangram 7-teilig + Rahmen", "Klassisches 7-teiliges Legespiel mit passgenauem Rahmen."], "pythagoras_proof": ["Satz des Pythagoras", "3-4-5 Dreiecksbrett mit 3×3- und 4×4-Blöcken zum visuellen Beweis a²+b²=c²."], "foldable_tools": ["Klappbares Schul-Set", "Fächer-Multitool für die Schule: 12-cm-Lineal, Geometrie-Schablone, Aquarell-Palette, 180°-Winkelmesser & Stifthalter-Bolzen."], "school_kit": ["Schulstart-Set", "Personalisiertes 15-cm-Lineal, Rucksack-Tag, Lesezeichen & 2 Stiftschützer."], "accent_bar": ["Silben-Schieber", "Silbenrahmen mit Schieberegler zum Markieren betonter Silben."], "tracing_tiles": ["Nachspur-Brett + Stift", "Montessori-Brett mit tiefen Rillen für Buchstaben/Namen + 3D-Stift."], "word_builder": ["Wortbaumeister", "Leseschiene + erhabene Buchstabensteine für Erstleser."], "base10_kit": ["Dienes-Material (Base-10)", "Einerwürfel (1), Zehnerstangen (10) und Hunderterplatte (100)."], "braille_slate": ["Braille-Lerntafel", "Inklusive Kacheln mit fühlbaren Druckbuchstaben & 6-Punkt-Braille."], "carry_math_board": ["Übertrag-Rechenbrett (Rutsche)", "Rechenbrett mit geschwungener Übertragsbahn und 30 runden Ziffernplättchen (0–9)."], "pencil_grip_kit": ["V-Feder Stift-Clip & Schul-Set", "Flexibler V-Feder-Stiftclip (dünn bis Jumbo) + passendes Lesezeichen & Rucksack-Tag."]}, "fr": {"flip_counter": ["Compteur à Volets (1-20)", "Volets articulés Print-in-Place pour compter, additionner et soustraire."], "pythagorean_table": ["Table de Pythagore", "Grille 10×10 ou 12×12 avec curseurs X/Y ou jetons Montessori."], "times_table": ["Tables de Multiplication", "Roue tournante à fenêtre ou porte-clés de poche pour les tables 1–12."], "place_value": ["Grille de Numération", "Pochoir de cahier alignant Unités, Dizaines, Centaines et Milliers."], "ten_frame": ["Boîte de 10 + Jetons", "Plateau 10/20 cases + jetons bicolores pour le calcul mental."], "number_line": ["Droite Numérique", "Règle rainurée avec curseur mobile pour sauts d'addition et soustraction."], "fraction_circles": ["Disques de Fractions", "Parts tactiles (1 à 1/12) + plateau pour comparer les fractions."], "fraction_bars": ["Mur de Fractions", "Barres proportionnelles Cuisenaire rangées dans un plateau plat."], "angles_kit": ["Kit d'Angles (15°-270°)", "Secteurs gravés en degrés + rapporteur de base."], "geoboard": ["Géoplan (Élastiques)", "Planche à picots arrondis pour tracer polygones, aires et périmètres."], "teaching_clock": ["Horloge Pédagogique", "Cadran 1–12 + minutes (00–55) + aiguilles mobiles clipsables."], "tangram": ["Tangram 7 Pièces + Cadre", "Casse-tête géométrique classique de 7 pièces avec plateau."], "pythagoras_proof": ["Théorème de Pythagore", "Plateau 3-4-5 avec blocs 3×3 et 4×4 démontrant a²+b²=c²."], "foldable_tools": ["Outils Scolaires Pliables", "Eventail scolaire articulé : règle 12 cm, pochoir géométrique, palette aquarelle, rapporteur 180° et pivot porte-crayon."], "school_kit": ["Kit Rentrée Scolaire", "Règle 15 cm, étiquette sac, marque-page clip et 2 protège-crayons personnalisés."], "accent_bar": ["Règle de Syllabes", "Cadre syllabique avec curseur pour repérer la syllabe tonique."], "tracing_tiles": ["Planche de Traçage + Stylet", "Planche Montessori rainurée pour tracer lettres/prénom + stylet."], "word_builder": ["Constructeur de Mots", "Support à rainure + tuiles de lettres en relief pour la lecture."], "base10_kit": ["Matériel Base 10", "Cubes unités (1), barres dizaines (10) et plaque centaine (100)."], "braille_slate": ["Ardoise Braille Tactile", "Tuiles inclusives combinant lettres en relief et Braille 6 points."], "carry_math_board": ["Plateau Retenue Coulissante", "Plateau d'addition/soustraction à rail courbe de retenue + 30 jetons chiffres (0–9)."], "pencil_grip_kit": ["Kit Crayon Ressort-V & Animaux", "Étiquette crayon à ressort en V (fin ou jumbo) + marque-page et porte-clés assortis."]}, "zh": {"flip_counter": ["一体打印翻页计数器 (1-20)", "无需组装的一体铰链翻片，帮助孩子点数和加减法练习。"], "pythagorean_table": ["乘法口诀表 / 毕达哥拉斯表", "10×10 或 12×12 乘法表，支持 X/Y 十字滑尺或蒙氏拼块模式。"], "times_table": ["乘法转盘 / 随身卡片", "旋转视窗乘法盘或钥匙扣卡片，随时练习 1–12 乘法。"], "place_value": ["数位对齐作业模板", "放在作业本上对齐个、十、百、千位的书写框架。"], "ten_frame": ["十格阵 + 双色筹码", "10/20 格蒙氏托盘与双色圆片，建立数感与凑十心算。"], "number_line": ["数轴滑尺", "带滑槽和移动指针的数轴，直观演示加减与正负数跳跃。"], "fraction_circles": ["分数圆盘 + 托盘", "1 到 1/12 立体分数扇形块与收纳盘，直观理解等值分数。"], "fraction_bars": ["分数墙 / 比例条", "1 到 1/10 等比例分数条与平面收纳托盘。"], "angles_kit": ["角度教具套装 (15°-270°)", "带刻度的立体角度扇形块与半圆量角器底座。"], "geoboard": ["几何钉板 (橡皮筋)", "防滑蘑菇头钉板，用橡皮筋围出多边形、周长与面积。"], "teaching_clock": ["教学时钟", "1–12 小时表盘 + 5分钟外圈 + 可动时针分针。"], "tangram": ["七巧板 + 收纳框", "经典 7 块几何拼图与精准间隙收纳底框。"], "pythagoras_proof": ["勾股定理演示板 (a²+b²=c²)", "3-4-5 直角三角形演示板与可拆卸 3×3、4×4 拼块。"], "foldable_tools": ["折叠多功能文具组", "瑞士军刀式旋转校园工具组：12cm尺子、几何模板、水彩调色盘、180°量角器与笔筒中心轴。"], "school_kit": ["开学定制文具套装", "定制姓名与主题图标：15cm 尺子、书包牌、书签夹与 2 个笔套。"], "accent_bar": ["音节重音滑条", "带滑动标记的音节框架，帮助识别重读音节。"], "tracing_tiles": ["蒙氏凹槽描红板 + 笔", "深槽字母/姓名描红板与人体工学 3D 练习笔。"], "word_builder": ["拼词架 + 字母块", "带槽拼读底座与凸起字母块，适合自然拼读练习。"], "base10_kit": ["十进制积木套装", "蒙氏个位块 (1)、十位棒 (10) 与百位板 (100)。"], "braille_slate": ["盲文触觉学习板", "融合凸起字母与标准 6 点盲文的融合教育教具。"], "carry_math_board": ["进位滑道算术板", "带弧形进位滑槽的加减法教具板，附带 30 枚圆形数字筹码 (0–9)。"], "pencil_grip_kit": ["V型弹片铅笔名牌套装", "自适应 V 型弹片铅笔名牌（细笔粗笔通用）+ 配套书签与书包挂牌。"]}, "ja": {"flip_counter": ["一体印刷フリップカウンター", "組立不要のヒンジ式タブで数の数え方・足し算・引き算を学習。"], "pythagorean_table": ["九九・掛け算表 (ピタゴラス)", "X/Yスライド定規またはモンテッソーリタイル付きの10×10/12×12表。"], "times_table": ["九九ホイール / 携帯カード", "回転式答え窓ホイールまたはキーホルダー型九九カード (1–12段)。"], "place_value": ["位取りノートテンプレート", "ノートに重ねて一の位・十の位・百の位をきれいに揃える枠。"], "ten_frame": ["10フレーム + 2色コマ", "10/20マスのトレイと2色コマで10のまとまりと暗算を視覚化。"], "number_line": ["数直線 + スライダー", "溝付き定規と可動ポインターで足し算・引き算・負の数を体験。"], "fraction_circles": ["分数サークル + トレイ", "1〜1/12の触覚分数ピースと収納トレイで通分・等値を学習。"], "fraction_bars": ["分数ウォール / バー", "1〜1/10の比例分数バーを平らなトレイに収納。"], "angles_kit": ["角度学習キット (15°-270°)", "度数刻印付き角度ピースと分度器ベースのセット。"], "geoboard": ["ジオボード (輪ゴム板)", "抜けにくいキノコ型ピンで多角形・面積・周囲長を作成。"], "teaching_clock": ["学習用時計", "1–12時間目盛り＋5分刻み外周＋動かせる長針・短針。"], "tangram": ["タングラム 7ピース + 枠", "定番の7ピース幾何学パズルとぴったり収まるトレイ。"], "pythagoras_proof": ["三平方の定理ボード", "3-4-5直角三角形と3×3・4×4ブロックでa²+b²=c²を視覚証明。"], "foldable_tools": ["折りたたみ学用品ツール", "回転式マルチ学用品：12cm定規・図形テンプレート・水彩パレット・180°分度器＆鉛筆ホルダー軸。"], "school_kit": ["新学期名入れ文具セット", "名前入り15cm定規・バッグタグ・クリップしおり・鉛筆キャップ2個。"], "accent_bar": ["音節アクセントバー", "スライダー付きフレームで強勢音節の位置を視覚的に学習。"], "tracing_tiles": ["モンテッソーリなぞり板", "深い溝の文字・名前なぞりボード＋3Dスタイラスペン。"], "word_builder": ["単語ビルダー + 文字タイル", "溝付きスタンドと立体文字タイルでフォニックス・綴り学習。"], "base10_kit": ["10進法ブロックセット", "1の位・10の棒・100の板のモンテッソーリ算数ブロック。"], "braille_slate": ["点字タッチ学習ボード", "立体文字と6点点字を組み合わせたインクルーシブ教材。"], "carry_math_board": ["繰り上がりスライド計算板", "カーブ溝で繰り上がりを指で動かして学べる計算ボード＋数字コマ30個 (0–9)。"], "pencil_grip_kit": ["Vバネ鉛筆ネーム＆動物セット", "細い鉛筆から太軸まで対応するVバネ名札＋お揃いしおり＆バッグタグ。"]}};
 const SUB_MODES = {
   pythagorean_table: [["sliders","Sliding X/Y Crosshair Rails"],["tiles","Montessori Snap-In Tiles"]],
   times_table: [["wheel","Spinning Multiplication Wheel"],["keychain","Pocket Keychain Card"]],
   number_line: [["0_20","0 to 20"],["0_10","0 to 10"],["neg10_10","-10 to +10"]],
-  school_kit: [["full","Full 10-Piece Kit"],["rulers","2 Rulers (Line + Geometry)"],["tags","Backpack NFC + Keychains"],["clips","Pencil Sleeve + Clips"]]
+  school_kit: [["full","Full 10-Piece Kit"],["rulers","2 Rulers (Line + Geometry)"],["tags","Backpack NFC + Keychains"],["clips","Pencil Sleeve + Clips"]],
+  carry_math_board: [["add","Addition (+) + 30 Digit Tiles"],["sub","Subtraction (−) + 30 Digit Tiles"],["board_only","Slide Board Only"]],
+  pencil_grip_kit: [["full","Full 3-Piece Matching Kit"],["pencil","2× V-Spring Pencil Nameplates"],["bookmark","Matching Animal Bookmark"],["keychain","Backpack / Pencil-Case Tag"]]
 };
 
 let state = {
@@ -4788,7 +5050,7 @@ def _run_self_test() -> None:
     raw_stl = Exporter3D.build_stl_bytes(sample)
     assert len(raw_stl) > 1000
     print(f"  [PASS] .3MF ({len(raw_3mf):,} B, printer-preserving) & .STL ({len(raw_stl):,} B) roundtrip OK")
-    print("ALL 19 MANIPULATIVES & QA CHECKS PASSED!")
+    print("ALL 22 MANIPULATIVES & QA CHECKS PASSED!")
 
 
 if __name__ == "__main__":

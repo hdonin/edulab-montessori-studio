@@ -1,51 +1,37 @@
-# EduLab & Montessori Studio
+# EduLab & Montessori Studio v1.1.0
 
-**EduLab & Montessori Studio** is a parametric 3D-printable educational & classroom suite for **OrcaSlicer 2.5+** by **SevenLabs 3D**. Design, customize, and export 20 hands-on Montessori math, geometry, literacy, inclusive Braille, and back-to-school tools — ready for single-color or multi-color (AMS / ACE Pro / MMU) printing with guaranteed watertight geometry (`0 open edges`).
+Turn a child's name into 22 ready-to-print Montessori learning toys, tactile math boards, Braille slates, and personalized back-to-school kits in 60 seconds — zero CAD required.
 
-## What You Can Create (20 Parametric Tools)
+![EduLab & Montessori Studio v1.1.0 Hero](https://raw.githubusercontent.com/hdonin/edulab-montessori-studio/main/img/banner1.png)
 
-### Math & Number Sense (6)
-- **Flip Counter (1–20)** — Print-in-place hinged tabs with hollow barrel hinges for counting, addition, and subtraction.
-- **Pythagorean Table** — 10×10 or 12×12 multiplication grid with sliding X/Y crosshairs or Montessori fit tiles.
-- **Multiplication / Tabuada** — Spinning answer wheel with reveal window or pocket keychain drill cards (1–12).
-- **Place Value Overlay** — Notebook stencil keeping Ones, Tens, Hundreds, Thousands, and Ten-Thousands neatly aligned.
-- **Ten-Frame + Tokens** — Montessori 10/20-slot tray with dual-color counters for number sense and mental math.
-- **Number Line + Slider** — Grooved ruler (`0..10`, `0..20`, or `-10..+10`) with a sliding pointer for visual jumps.
+## Make Learning Hands-On — And Turn Back-to-School Into Real Sales
 
-### Geometry & Time (7)
-- **Fraction Circles + Tray** — Tactile pie wedges (`1` down to `1/12`) with a snug organizer tray.
-- **Fraction Wall / Bars** — Proportional Cuisenaire-style fraction strips nested in a flat tray.
-- **Angles Kit (15°–270°)** — Semicircular 0°–180° protractor base plus 6 tactile degree sectors.
-- **Geoboard Pegboard** — Mushroom-top pin board for stretching rubber bands into polygons, area, and perimeter.
-- **Teaching Clock** — 1–12 hour dial, 5-minute outer ring, and movable snap-on Hour & Minute hands.
-- **Tangram 7-Piece + Tray** — Classic 7-piece geometric dissection puzzle with precision-clearance storage frame.
-- **Pythagoras Proof (a²+b²=c²)** — 3-4-5 right triangle board with removable 3×3 and 4×4 blocks.
+Whether you are a parent preparing personalized school supplies, a teacher building tactile classroom aids, or a 3D print seller creating custom gifts for Etsy and local craft fairs, **EduLab & Montessori Studio** replaces hours of tedious CAD work with a 60-second visual studio inside OrcaSlicer.
 
-### Literacy & Personalized School Kits (5)
-- **Back-to-School Kit (10-Piece Pro)** — Compact single-plate personalized kit: 15 cm line-guide ruler, 15 cm geometry stencil ruler, backpack NFC emergency tag, varsity initial keychain, strap-slot tag, pill keychain, snug circular friction-fit pencil protector with internal grip ribs, 2 theme paperclip bookmarks, and 2 editable subject clips.
-- **Foldable School Tools (Swivel Deck)** — Swiss-Army style articulated school set: 12 cm personalized ruler, geometry stencil with compass holes, 5-well watercolor palette, 180° protractor, and hollow pencil-holder pivot bolt & locking cap.
-- **Syllable & Accent Bar** — Dry-erase syllable classification frame with sliding stressed-syllable marker and editable column titles.
-- **Sensory Tracing Board + Stylus** — Deep-grooved Montessori letter/name tracing board with ergonomic 3D stylus pen.
-- **Word Builder & Tiles** — Slotted reading rack with raised letter tiles for phonics and early spelling.
+Type a student's name once, pick any font installed on your computer, drag icons into place on the 2D canvas, and export a watertight, multi-color `.3MF` with **0 open edges** that preserves your OrcaSlicer printer and filament profiles.
 
-### Inclusion & Base-10 (2)
-- **Base-10 Blocks Kit** — Scalable Montessori units (`1`), tens rods (`10`), and hundred flat (`100`).
-- **Tactile Braille Slate** — Inclusive print-and-Braille tiles preserving exact uppercase/lowercase lettering, automatic Braille Capital (`dots 4,6`) and Number (`dots 3,4,5,6`) indicators, and full accented character support.
+![New in v1.1.0: Carry-Over Math Slide Board and V-Spring Pencil Kit](https://raw.githubusercontent.com/hdonin/edulab-montessori-studio/main/img/banner2.png)
 
-## Key Studio Features
-- **Interactive 2D Visual Editor + 3D WebGL Preview:** Switch between 2D CAD editing and 3D inspection anytime. Click any text, icon, or decorative frame directly to move, resize, rotate, edit text, or hide individual elements at 60 FPS.
-- **Installed System Fonts + Custom `.TTF`/`.OTF` Upload:** Automatically scans your OS fonts with full TrueType composite accent decomposition (`Á`, `É`, `Í`, `Ó`, `Ú`, `Ê`, `Ã`, `Ç`).
-- **10 Vector Theme Icons + Custom PNG/JPG Auto-Vectorization:** Turn any black-and-white or high-contrast logo/silhouette into crisp raised or engraved 3D relief.
-- **Universal Negative-Relief Base Engraving:** Engrave a student name, teacher name, or classroom label (`Z = 0`, auto-mirrored) on the underside of any of the 20 models — inspect with the `Bottom` camera view.
-- **Printer-Preserving `.3MF` & `.STL` Export:** Exports multi-extruder `.3MF` files with live OrcaSlicer project filament colors without overwriting your printer or slicer settings, plus optional custom export folder in Settings.
-- **7-Language UI:** English, Português (BR), Español, Deutsch, Français, 中文, and 日本語.
+### What's New in v1.1.0 (Now 22 Watertight Parametric Models!)
+- **#21 — Carry-Over Math Slide Board:** A tactile regrouping addition (`+`) and subtraction (`−`) board with smooth curved carry-over slide rails ("el caminito"), 2–4 configurable columns with localized headers (`Th·H·T·O`, `UM·C·D·U`, `T·H·Z·E`), raised sum bars, and 30 round digit tiles (`0–9 × 3`) packed cleanly on one plate.
+- **#22 — V-Spring Pencil Nameplate & Matching Animal School Kit:** A compliant V-spring U-channel pencil clip printed upright for maximum spring strength (fits thin `6.8 mm` to jumbo `10.5 mm` pencils), paired with a raised-border personalized nameplate, matching page-clip bookmark (`"Read to here"` / `"Parei aqui"`), and backpack keychain tag.
 
-## Installation
-Install directly from **Orca Cloud** inside **OrcaSlicer 2.5+**, or download the latest release script (`edulab_montessori_studio_any.py`) and activate it in **Plugins → Install from File**.
+![Turn $1.50 of PLA Into $20–$35 Custom School Sets](https://raw.githubusercontent.com/hdonin/edulab-montessori-studio/main/img/banner3.png)
 
-## License
-MIT License — Copyright (c) 2026 SevenLabs 3D (Henrique Donin).
+### Built to Put Money in Your Pocket (Back-to-School & Gifts Year-Round)
+- **Personalized Back-to-School Kit:** Type one name and generate a complete matching set on one build plate — two 15 cm rulers, emergency contact backpack tag, big varsity initial keychain, strap tags, snug pencil cap, bookmarks, and subject clips.
+- **Foldable Swivel School Tools:** A pocket-sized swivel set combining a personalized 12 cm ruler, shape stencil, mini watercolor palette, 180° protractor, and a center pin that doubles as a pencil holder.
+- **Secret Bottom Name Engraving:** Engrave a student's or teacher's name underneath any part so classroom sets never get lost.
+- **Click-and-Drag 2D Visual Editor:** Move, resize, and rotate names, icons, or labels right on the part — using all fonts installed on your PC, custom `.TTF`/`.OTF` uploads, 10 built-in playful icons, or your own PNG/JPG artwork.
+
+![Hands-On Math, Geometry and Tactile Braille](https://raw.githubusercontent.com/hdonin/edulab-montessori-studio/main/img/banner4.png)
+
+### Hands-On Math, Geometry, Reading & Inclusive Braille
+- **Math That Clicks:** Flip-up counting tabs, spinning times-table wheels, Pythagorean table with X/Y sliders, fraction pies and bars, ten-frames with counters, number lines with sliding pointers, Base-10 blocks, and a visual Pythagoras puzzle.
+- **Geometry & Everyday Skills:** Teaching clock with movable hands, rubber-band geoboard, 7-piece tangram with tray, and angles kit.
+- **Reading, Writing & Inclusive Learning:** Grooved Montessori name & letter tracing boards with kid-friendly stylus, phonics word builder, syllable boards, and a **Tactile Braille Slate** with accurate capital letters, numbers, and accents.
+- **Zero-Headache Slicing:** 100% watertight (`0 open edges`), printer-preserving `.3MF` for single-extruder or AMS/CFS multicolor, optional custom export folder, and full **7-language UI** (English, Português, Español, Deutsch, Français, 中文, 日本語).
 
 ---
 
-If you enjoy **EduLab & Montessori Studio** and want to support ongoing open-source 3D printing tools for makers, teachers, and families, you can buy me a coffee on [Ko-fi](https://ko-fi.com/sevenlabs3d).
+Love printing educational tools and want to support more free SevenLabs 3D plugins? [Support SevenLabs 3D on Ko-fi](https://ko-fi.com/sevenlabs3d).
